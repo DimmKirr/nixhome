@@ -25,13 +25,14 @@ with pkgs; [
   swtpm
 
   keepassxc
-  discord      # x86_64 only, doesn't work on aarch64-linux
   seclists     # Large wordlist package - only on darwin, too big for devbox
 ] ++ (with pkgsUnstable; [
+  discord
   jetbrains-toolbox
   tart
   # Stock edge QEMU (11.1.2+, binary cache)
   pkgsEdge.qemu
+  # qemu-user: Linux-only (emulates Linux syscalls); use inside colima/lima VM instead
   lima
   krunkit  # GPU-accelerated VM backend for colima; patched for balloon free-page reclaim (krunkit#121)
   monitorcontrol

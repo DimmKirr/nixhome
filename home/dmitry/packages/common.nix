@@ -95,7 +95,7 @@ let
 
     powershell
 
-    localstack
+    # localstack # commented out while python-jose is vulnerable: https://github.com/advisories/GHSA-7jv8-hwmh-86qc
     aria2
     # agg, asciinema — duplicates, already listed above (lines 48-50)
     termsvg
@@ -115,7 +115,6 @@ let
     lf
     mitmproxy
     gitleaks
-    pre-commit
 
     # Yubikey support
     libfido2
@@ -165,6 +164,7 @@ let
 
   # Unstable channel packages
   unstable = with pkgsUnstable; [
+    pre-commit # Uses the cached Darwin .NET VMR for its build-time tests.
     # jetbrains-toolbox: darwin.nix (Linux tarball for the pinned version is gone from the JetBrains CDN)
     vhs
     yt-dlp

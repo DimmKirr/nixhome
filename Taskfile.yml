@@ -1745,3 +1745,144 @@ tasks:
         echo "=== done ==="
 
         } 2>&1 | tee "{{.LOG}}"
+
+  debug:colima:balloon:
+    desc: Diagnose krunkit balloon memory reclaim (host + guest) and log results
+    silent: true
+    vars:
+      LOG: '{{.ROOT_DIR}}/.scratch/debug/logs/colima-balloon.log'
+    cmds:
+      - |
+        set -eu
+        mkdir -p "$(dirname "{{.LOG}}")"
+        {
+
+        echo "=== Host: krunkit binary ==="
+        KBIN=$(which krunkit 2>/dev/null || true)
+        echo "path: $KBIN"
+        krunkit --version 2>&1 || echo "(krunkit not found)"
+
+        echo ""
+        echo "=== Host: krunkit process ==="
+        KPID=$(pgrep -x krunkit 2>/dev/null || true)
+        if [ -z "$KPID" ]; then
+          echo "FAIL: krunkit not running"
+          echo "=== done (krunkit not running) ==="
+          exit 0
+        fi
+        echo "PID: $KPID"
+
+        echo ""
+        echo "=== Host: linked libraries (libkrun version) ==="
+        lsof -p "$KPID" 2>/dev/null | awk '$4=="txt"{print $NF}' | grep -E 'krunkit|libkrun' || echo "(lsof failed)"
+
+        echo ""
+        echo "=== Host: balloon patch check (nm -u) ==="
+        KRUNKIT_BIN=$(lsof -p "$KPID" 2>/dev/null | awk '$4=="txt" && /krunkit/{print $NF}' | head -1)
+        if [ -n "$KRUNKIT_BIN" ]; then
+          if nm -u "$KRUNKIT_BIN" 2>/dev/null | grep -q 'krun_set_balloon_free_page_reporting_mode'; then
+            echo "OK: balloon API symbol referenced in binary"
+          else
+            echo "FAIL: krun_set_balloon_free_page_reporting_mode NOT found in binary"
+          fi
+        else
+          echo "(could not resolve krunkit binary path)"
+        fi
+
+        echo ""
+        echo "=== Host: Replace mode check (2 MiB region count) ==="
+        REGIONS_2M=$(vmmap "$KPID" 2>/dev/null | grep -c '2048K' || echo 0)
+        echo "2048K regions: $REGIONS_2M"
+        if [ "$REGIONS_2M" -ge 8000 ]; then
+          echo "OK: Replace mode ON (~$REGIONS_2M x 2 MiB = $((REGIONS_2M * 2 / 1024)) GiB mapped)"
+        else
+          echo "WARN: expected ~8193 regions for 16 GiB VM, got $REGIONS_2M"
+        fi
+
+        echo ""
+        echo "=== Host: 128 MiB region count (non-guest overhead) ==="
+        REGIONS_128M=$(vmmap "$KPID" 2>/dev/null | grep -c '128\.0M' || echo 0)
+        echo "128.0M regions: $REGIONS_128M (possibly GPU/virgl)"
+
+        echo ""
+        echo "=== Host: physical footprint ==="
+        vmmap --summary "$KPID" 2>/dev/null | grep 'Physical footprint' || echo "(vmmap failed)"
+
+        echo ""
+        echo "=== Host: footprint tool ==="
+        footprint "$KPID" 2>/dev/null | head -5 || echo "(footprint command not available)"
+
+        # --- Guest-side checks ---
+        echo ""
+        echo "=== Guest: memory overview ==="
+        if ! colima status 2>&1 | grep -qi running; then
+          echo "(colima not running, skipping guest tests)"
+          echo "=== done ==="
+          exit 0
+        fi
+        colima ssh -- free -h 2>/dev/null || echo "(free failed)"
+
+        echo ""
+        echo "=== Guest: /proc/meminfo highlights ==="
+        colima ssh -- awk '/^(MemTotal|MemFree|MemAvailable|Cached|Buffers|SwapTotal|SwapFree):/' /proc/meminfo 2>/dev/null || true
+
+        echo ""
+        echo "=== Guest: vm tunables ==="
+        colima ssh -- sysctl vm.swappiness vm.vfs_cache_pressure 2>/dev/null || true
+
+        echo ""
+        echo "=== Guest: buddyinfo (order 9+ = 2 MiB+ blocks) ==="
+        colima ssh -- cat /proc/buddyinfo 2>/dev/null || true
+        echo "--- reportable 2 MiB blocks (order 9+) ---"
+        colima ssh -- awk '
+          {
+            total=0
+            # columns 5..NF are order 0..max; order 9 starts at column 14
+            for(i=14; i<=NF; i++) total += $i * 2^(i-14)
+            printf "%s %s: %d x 2MiB blocks (%d MiB)\n", $1" "$2, $4, total, total*2
+          }
+        ' /proc/buddyinfo 2>/dev/null || echo "(awk parse failed)"
+
+        echo ""
+        echo "=== Guest: balloon-reclaim timer ==="
+        colima ssh -- systemctl status balloon-reclaim.timer 2>/dev/null || echo "MISSING: balloon-reclaim.timer not installed"
+
+        echo ""
+        echo "=== Guest: balloon-reclaim service (last run) ==="
+        colima ssh -- systemctl status balloon-reclaim.service 2>/dev/null || echo "MISSING: balloon-reclaim.service not installed"
+
+        echo ""
+        echo "=== Guest: balloon-reclaim script ==="
+        colima ssh -- cat /opt/balloon-reclaim/reclaim.sh 2>/dev/null || echo "MISSING: /opt/balloon-reclaim/reclaim.sh not found"
+
+        echo ""
+        echo "=== Guest: timer journal (last 10 runs) ==="
+        colima ssh -- journalctl -u balloon-reclaim.service --no-pager -n 20 2>/dev/null || echo "(no journal entries)"
+
+        echo ""
+        echo "=== Guest: cgroup v2 memory.reclaim support ==="
+        colima ssh -- test -f /sys/fs/cgroup/memory.reclaim && echo "OK: memory.reclaim available" || echo "WARN: memory.reclaim not available (will fall back to drop_caches)"
+
+        echo ""
+        echo "=== Guest: page_reporting module ==="
+        colima ssh -- lsmod 2>/dev/null | grep page_reporting || echo "(page_reporting module not loaded)"
+        colima ssh -- dmesg 2>/dev/null | grep -i 'page.report\|balloon\|free.page' | tail -10 || echo "(no balloon dmesg entries)"
+
+        echo ""
+        echo "=== Summary ==="
+        echo "krunkit version: $(krunkit --version 2>&1 || echo unknown)"
+        echo "2 MiB regions:   $REGIONS_2M (expect ~8193 for Replace mode)"
+        echo "128 MiB regions: $REGIONS_128M (non-guest overhead)"
+        FOOTPRINT=$(vmmap --summary "$KPID" 2>/dev/null | awk '/Physical footprint:/{print $3; exit}')
+        echo "Host footprint:  ${FOOTPRINT:-unknown}"
+        GUEST_FREE=$(colima ssh -- awk '/^MemFree:/{printf "%.1f GiB", $2/1048576}' /proc/meminfo 2>/dev/null || echo unknown)
+        GUEST_CACHE=$(colima ssh -- awk '/^Cached:/{printf "%.1f GiB", $2/1048576}' /proc/meminfo 2>/dev/null || echo unknown)
+        echo "Guest free:      $GUEST_FREE"
+        echo "Guest cache:     $GUEST_CACHE"
+        TIMER=$(colima ssh -- systemctl is-active balloon-reclaim.timer 2>/dev/null || echo missing)
+        echo "Reclaim timer:   $TIMER"
+
+        echo ""
+        echo "=== done ==="
+
+        } 2>&1 | tee "{{.LOG}}"

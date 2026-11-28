@@ -40,6 +40,15 @@ in {
       }).mas;
     })
 
+    # krunkit overlay: stable ships krunkit 1.2.1 + libkrun-efi 1.18.0, which
+    # cannot reclaim guest memory. Take both from pkgsUnstable, which carries
+    # overlays/krunkit-balloon.nix (libkrun-efi 1.19.8 + free-page-reporting
+    # patch), so a bare `krunkit` on the shell PATH is the same patched build
+    # the colima launchd agent uses. Tracking: libkrun/krunkit#121.
+    (_final: _prev: {
+      inherit (pkgsUnstable) krunkit libkrun-efi;
+    })
+
     # pipx overlay — nixpkgs 26.05 ships pipx 1.8.0 whose test suite breaks
     # against the newer `packaging` lib: PEP 508 spec parsing now normalizes
     # `name@ url` to `name @ url`, so 7 test_package_specifier.py assertions

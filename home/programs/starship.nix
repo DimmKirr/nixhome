@@ -36,9 +36,11 @@ in {
     };
 
     git_branch = {
-      format = "[$branch]($style) ";
-      style  = "#50FA7B";  # green
-      symbol = "";
+      format            = "[$branch]($style) ";
+      style             = "#50FA7B";  # green
+      symbol            = "";
+      truncation_length = 24;
+      truncation_symbol = "…";
     };
 
     git_status = {

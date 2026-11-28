@@ -157,6 +157,8 @@
       CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = "1";
       CLAUDE_CODE_DISABLE_MOUSE = "1";
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+      CLAUDE_CODE_SUBAGENT_MODEL = "sonnet";
+      CLAUDE_CODE_SUBAGENT_EFFORT = "medium";
     };
     # Schema: [cell] volumes = ["/host", "/host:/container", "/host:/container:ro"].
     # Top-level [[volumes]] mount = … is deprecated.

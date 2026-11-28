@@ -30,6 +30,20 @@
         "$PKG_CONFIG_PATH"
       ];
 
+      # Pillow uses ctypes.util.find_library("raqm") at runtime to enable
+      # complex text layout (Arabic, Devanagari, etc.).  On macOS, dyld only
+      # searches a few default paths; nix-installed libraqm lives in the
+      # profile store, invisible to dyld.  There is no nix-ld on Darwin, so
+      # DYLD_FALLBACK_LIBRARY_PATH is the standard workaround.  SIP does not
+      # strip it from user shells — only from protected system processes.
+      # Scope: only the nix profile lib dir; /usr/lib is the macOS default
+      # fallback and must stay last so system libs are still found.
+      DYLD_FALLBACK_LIBRARY_PATH = builtins.concatStringsSep ":" [
+        "${pkgs.libraqm}/lib"
+        "${pkgs.fribidi}/lib"
+        "/usr/lib"
+      ];
+
       PATH = builtins.concatStringsSep ":" [
         "$HOME/dev/dimmkirr/atun/bin"
         "/run/wrappers/bin"

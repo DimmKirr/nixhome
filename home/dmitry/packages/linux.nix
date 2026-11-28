@@ -22,6 +22,7 @@ with pkgs; [
   # Virtualization
   # Stock edge QEMU (11.1.2+, binary cache)
   pkgsEdge.qemu
+  pkgsEdge.qemu-user  # qemu-x86_64: run x86_64 Linux binaries on aarch64
 
   # Additional Linux tools
   alsa-utils     # Audio control

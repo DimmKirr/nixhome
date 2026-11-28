@@ -65,6 +65,7 @@ case "$SESSION" in
   MAD)   timeout 15 "$HS" send start-project --project_id 3979464 >/dev/null 2>&1 ;;
   MAP)   timeout 15 "$HS" send start-project --project_id 3497711 >/dev/null 2>&1 ;;
   MISKA) timeout 15 "$HS" send start-project --project_id 1751709 >/dev/null 2>&1 ;;
+  MODD)  timeout 15 "$HS" send start-project --project_id 4281189 >/dev/null 2>&1 ;;
   MUS)   timeout 15 "$HS" send start-project --project_id 4243078 >/dev/null 2>&1 ;;
   NMD)   timeout 15 "$HS" send start-project --project_id 3736729 >/dev/null 2>&1 ;;
   NPT)   timeout 15 "$HS" send start-project --project_id 3497712 >/dev/null 2>&1 ;;

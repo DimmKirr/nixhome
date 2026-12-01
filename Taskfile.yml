@@ -280,11 +280,38 @@ tasks:
       - colima stop
 
   colima:start:
-    desc: Stop colima VM
+    desc: Start colima VM
     silent: true
     cmds:
       - colima start --save-config=false
 
+  # --- GPU profile (krunkit): memory reclaim + GPU passthrough, no Rosetta ---
+  colima:start:gpu:
+    desc: Start colima GPU profile (krunkit backend, no x86 support)
+    silent: true
+    cmds:
+      - colima start --profile gpu --vm-type krunkit --cpu 10 --memory 16 --disk 120
+
+  colima:stop:gpu:
+    desc: Stop colima GPU profile
+    silent: true
+    cmds:
+      - colima stop --profile gpu
+
+  colima:restart:gpu:
+    desc: Restart colima GPU profile
+    silent: true
+    cmds:
+      - task: colima:stop:gpu
+      - task: colima:start:gpu
+
+  colima:rebuild:gpu:
+    desc: Destroy and recreate colima GPU profile
+    silent: true
+    cmds:
+      - colima stop --profile gpu 2>/dev/null || true
+      - colima delete --profile gpu --force
+      - task: colima:start:gpu
 
   debug:colima:
     desc: Debug colima VM state, nested virtualization, and /dev/kvm availability

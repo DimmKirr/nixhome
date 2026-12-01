@@ -40,11 +40,9 @@ in {
       }).mas;
     })
 
-    # krunkit overlay: stable ships krunkit 1.2.1 + libkrun-efi 1.18.0, which
-    # cannot reclaim guest memory. Take both from pkgsUnstable, which carries
-    # overlays/krunkit-balloon.nix (libkrun-efi 1.19.8 + free-page-reporting
-    # patch), so a bare `krunkit` on the shell PATH is the same patched build
-    # the colima launchd agent uses. Tracking: libkrun/krunkit#121.
+    # krunkit overlay: take patched krunkit + libkrun-efi from unstable so the
+    # manual `colima start --profile gpu --vm-type krunkit` path gets balloon
+    # free-page-reporting. Default colima profile uses VZ+Rosetta now.
     (_final: _prev: {
       inherit (pkgsUnstable) krunkit libkrun-efi;
     })

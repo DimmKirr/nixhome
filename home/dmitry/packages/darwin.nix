@@ -34,7 +34,7 @@ with pkgs; [
   pkgsEdge.qemu
   # qemu-user: Linux-only (emulates Linux syscalls); use inside colima/lima VM instead
   lima
-  krunkit  # GPU-accelerated VM backend for colima; patched for balloon free-page reclaim (krunkit#121)
+  krunkit  # Alternative colima VM backend: GPU passthrough + memory reclaim. Use manually: colima start --profile gpu --vm-type krunkit
   monitorcontrol
   betterdisplay
 #  zoom-us # Disabled b/c of issues with permissions (doesn't recognize them, likely b/c of symlinks)
